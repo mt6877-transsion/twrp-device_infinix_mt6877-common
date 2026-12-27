@@ -1,3 +1,6 @@
+# Encryption
+ro.crypto.volume.filenames_mode=aes-256-cts
+
 # Fstab
 ro.postinstall.fstab.prefix=/system
 
