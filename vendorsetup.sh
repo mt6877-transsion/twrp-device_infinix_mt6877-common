@@ -1,0 +1,40 @@
+#
+# Copyright (C) 2024 The Android Open Source Project
+# Copyright (C) 2024 SebaUbuntu's TWRP device tree generator
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# A/B
+export FOX_AB_DEVICE=1
+export FOX_VIRTUAL_AB_DEVICE=1
+export OF_DISABLE_OTA_MENU=1
+export OF_ENABLE_LPTOOLS=1
+
+# Encryption
+export OF_DEFAULT_KEYMASTER_VERSION=4.1
+export OF_DONT_PATCH_ENCRYPTED_DEVICE="1"
+
+# Features
+export FOX_DELETE_AROMAFM=1
+export FOX_ENABLE_APP_MANAGER=0
+export OF_FLASHLIGHT_ENABLE=0
+export OF_LOOP_DEVICE_ERRORS_TO_LOG=1
+export OF_NO_TREBLE_COMPATIBILITY_CHECK=1
+
+# Magiskboot
+export FOX_USE_UPDATED_MAGISKBOOT=1
+export OF_SUPPORT_VBMETA_AVB2_PATCHING=1
+export OF_USE_MAGISKBOOT="1"
+export OF_USE_MAGISKBOOT_FOR_ALL_PATCHES="1"
+
+# Screen
+export OF_ALLOW_DISABLE_NAVBAR=0
+export OF_CLOCK_POS=1
+export OF_SCREEN_H=2460
+export OF_STATUS_H=95
+export OF_STATUS_INDENT_LEFT=48
+export OF_STATUS_INDENT_RIGHT=48
+
+# Size
+export FOX_DRASTIC_SIZE_REDUCTION=1
