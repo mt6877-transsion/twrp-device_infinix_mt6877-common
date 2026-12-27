@@ -1,2 +1,5 @@
 # Fstab
 ro.postinstall.fstab.prefix=/system
+
+# USB
+ro.sys.usb.storage.type=mtp
