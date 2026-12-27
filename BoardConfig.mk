@@ -76,3 +76,6 @@ TARGET_COPY_OUT_VENDOR := vendor
 
 # Platform
 TARGET_BOARD_PLATFORM := mt6877
+
+# Verified boot
+BOARD_AVB_ENABLE := true
