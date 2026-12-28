@@ -1,0 +1,112 @@
+diff --git a/data.cpp b/data.cpp
+index 1d995b7c6..2617d82d1 100755
+--- a/data.cpp
++++ b/data.cpp
+@@ -656,6 +656,14 @@ int DataManager::ShowProgress(float Portion, const float Seconds)
+ 
+ void DataManager::update_tz_environment_variables(void)
+ {
++	// Follow the installed Android once /data can be read
++	static bool synced = false;
++	std::string android_tz;
++	if (!synced && TWFunc::Get_Android_Timezone(android_tz)) {
++		synced = true;
++		SetValue(TW_TIME_ZONE_VAR, android_tz, 1);
++	}
++
+ 	string TZ = GetStrValue(TW_TIME_ZONE_VAR);
+ 	setenv("TZ", TZ.c_str(), 1);
+ 	tzset();
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index d240c8134..9c3995284 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -2193,6 +2193,8 @@ void TWPartitionManager::Post_Decrypt(const string& Block_Device) {
+ 		dat->Symlink_Path = ""; // Not to let it to bind mount /data/media again
+ 		if (!dat->Mount(false)) {
+ 			LOGERR("Unable to mount /data after decryption");
++		} else {
++			DataManager::update_tz_environment_variables();
+ 		}
+ 		string bind_path = "";
+ 		if (dat->Has_Data_Media && TWFunc::Path_Exists("/data/media/0"))
+diff --git a/twrp-functions.cpp b/twrp-functions.cpp
+index 0a8605af0..3e1a5645f 100755
+--- a/twrp-functions.cpp
++++ b/twrp-functions.cpp
+@@ -46,6 +46,7 @@
+ #include <locale>
+ #include <codecvt>
+ #include <selinux/label.h>
++#include <android-base/file.h>
+ #include <android-base/properties.h>
+ #include <thread>
+ #include <android-base/chrono_utils.h>
+@@ -1646,6 +1647,55 @@ int TWFunc::Delete_Property(string Prop_Name) {
+ #endif
+ }
+ 
++/*
++ * Android keeps the name of its time zone in /data, such as Asia/Jakarta. The
++ * recovery wants a POSIX string like WIB-7, which is the last line of the
++ * entry of that zone in tzdata.
++ */
++bool TWFunc::Get_Android_Timezone(std::string& tz) {
++	const std::string key = "persist.sys.timezone";
++	std::string props, db;
++
++	if (!android::base::ReadFileToString("/data/property/persistent_properties", &props))
++		return false;
++	// protobuf: the value (field 2, a string) follows the name
++	size_t pos = props.find(key);
++	if (pos == std::string::npos)
++		return false;
++	pos += key.size();
++	if (pos + 2 > props.size() || props[pos] != 0x12)
++		return false;
++	size_t len = (unsigned char) props[pos + 1];
++	if (len == 0 || len >= 40 || pos + 2 + len > props.size())
++		return false;
++	const std::string zone = props.substr(pos + 2, len);
++
++	if (!android::base::ReadFileToString("/system/usr/share/zoneinfo/tzdata", &db) || db.size() < 24)
++		return false;
++	auto be32 = [&db](size_t o) -> size_t {
++		return ((size_t) (unsigned char) db[o] << 24) | ((size_t) (unsigned char) db[o + 1] << 16) |
++			((size_t) (unsigned char) db[o + 2] << 8) | (unsigned char) db[o + 3];
++	};
++	const size_t index = be32(12), data = be32(16), entry = 52;
++	if (index < 24 || data < index || data > db.size())
++		return false;
++	for (size_t e = index; e + entry <= data; e += entry) {
++		if (zone != std::string(db.c_str() + e, strnlen(db.c_str() + e, 40)))
++			continue;
++		const size_t start = data + be32(e + 40), size = be32(e + 44);
++		if (size < 3 || start > db.size() || size > db.size() - start || db[start + size - 1] != '\n')
++			return false;
++		const std::string file = db.substr(start, size - 1);
++		const size_t nl = file.rfind('\n');
++		if (nl == std::string::npos || nl + 1 == file.size())
++			return false;
++		tz = file.substr(nl + 1);
++		LOGINFO("Time zone of Android: %s (%s)\n", zone.c_str(), tz.c_str());
++		return true;
++	}
++	return false;
++}
++
+ #ifndef OF_USE_LEGACY_TIME_FIXUP
+ void TWFunc::Fixup_Time_On_Boot(const string& time_paths)
+ {
+diff --git a/twrp-functions.hpp b/twrp-functions.hpp
+index e8f2fc295..f57aaf4ef 100755
+--- a/twrp-functions.hpp
++++ b/twrp-functions.hpp
+@@ -140,6 +140,7 @@ public:
+   	static bool CheckWord(std::string filename, std::string search); // Check if the word exist in the txt file and then return true or false 
+ 	static std::string File_Property_Get(const std::string File_Path, const std::string Prop_Name); // Returns specified property value from the file
+ 	static string Get_Current_Date(void);                               // Returns the current date in ccyy-m-dd--hh-nn-ss format
++	static bool Get_Android_Timezone(std::string& tz);              // Time zone of the installed Android as a POSIX TZ string
+ 	static void Auto_Generate_Backup_Name();                            // Populates TW_BACKUP_NAME with a backup name based on current date and ro.build.display.id from /system/build.prop
+ 	static void Fixup_Time_On_Boot(const string& time_paths = ""); // Fixes time on devices which need it (time_paths is a space separated list of paths to check for ats_* files)
+ 	static std::vector<std::string> Split_String(const std::string& str, const std::string& delimiter, bool removeEmpty = true); // Splits string by delimiter
